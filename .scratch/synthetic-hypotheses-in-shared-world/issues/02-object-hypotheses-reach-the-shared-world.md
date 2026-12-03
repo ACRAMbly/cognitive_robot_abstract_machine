@@ -45,3 +45,15 @@ world finds the parts there. See the spec.
   the mesh class property must not be abstract. `AircraftPart` and `TetrisBlock` each
   declare it without making it abstract. On a base it raises a custom
   `DataclassException`, and every concrete class overrides it.
+
+2026-12-03, the developer revised the mesh class property decision:
+
+- **Mesh class property on a mixin, not the bases.** A base property that raises breaks
+  every class diagram, because krrood's `DescriptorAwareIntrospector.discover` reads
+  every public class attribute. So `semantic_digital_twin_acrambly` gets a mixin
+  `HasMeshFile` with an abstract `mesh_file` class property. Its body returns, never
+  raises. Only the concrete aircraft part and tetris block classes mix it in.
+  `AircraftPart` and `TetrisBlock` do not declare `mesh_file`, so both stay
+  instantiable. Code that needs a mesh is typed against `HasMeshFile`. The custom
+  exception for a base class is dropped. This replaces the earlier "Mesh class
+  property on the bases" decision.
