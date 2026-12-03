@@ -6,7 +6,7 @@ from __future__ import annotations
 
 # %% Imports
 
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from datetime import timedelta
 from types import ModuleType
@@ -25,34 +25,12 @@ from robokudo_acrambly.descriptors.analysis_engines import (
     synthetic_tetris,
 )
 from robokudo_acrambly.synthetic_observations.scenario import Scenario, ScenarioPart
-from semantic_digital_twin_acrambly.meshes import HasMeshFile
-from semantic_digital_twin_acrambly.semantic_annotations import TetrisBlock
 
 from ..robokudo_test._perception_world import SharedWorld, wait_until
 from .dataset.clocks import SteppedClock
 
 
 # %% Engines under test
-
-
-@dataclass(kw_only=True)
-class SyntheticEngineCase:
-    """
-    A synthetic analysis engine and the semantic class each part of its scenario gets in
-    the world.
-    """
-
-    engine_module: ModuleType
-    """
-    The module of the analysis engine.
-    """
-
-    expected_annotation_class: Callable[
-        [ScenarioPart], type[IsPerceivable] | type[HasMeshFile]
-    ]
-    """
-    The semantic class the world is expected to give a part of the scenario.
-    """
 
 
 @dataclass(kw_only=True)
@@ -164,44 +142,32 @@ class SyntheticEngineInSharedWorld:
 
 
 @pytest.fixture(
-    params=[
-        SyntheticEngineCase(
-            engine_module=synthetic_tetris,
-            expected_annotation_class=lambda part: TetrisBlock,
-        ),
-        SyntheticEngineCase(
-            engine_module=synthetic_aircraft,
-            expected_annotation_class=lambda part: part.part_type,
-        ),
-    ],
-    ids=["tetris", "aircraft"],
+    params=[synthetic_tetris, synthetic_aircraft], ids=["tetris", "aircraft"]
 )
-def engine_case(request: pytest.FixtureRequest) -> SyntheticEngineCase:
+def engine_module(request: pytest.FixtureRequest) -> ModuleType:
     """
-    Each synthetic analysis engine.
+    The module of each synthetic analysis engine.
     """
     return request.param
 
 
 @pytest.fixture
 def engine_in_shared_world(
-    engine_case: SyntheticEngineCase,
+    engine_module: ModuleType,
     node: Node,
     shared_world: SharedWorld,
     clock: SteppedClock,
     world_T_camera: HomogeneousTransformationMatrix,
 ) -> Iterator[SyntheticEngineInSharedWorld]:
     """
-    The engine of ``engine_case``, with its camera at ``world_T_camera``, run by a
+    The engine of ``engine_module``, with its camera at ``world_T_camera``, run by a
     RoboKudo that joined ``shared_world``, before its first pass.
     """
-    default_engine = engine_case.engine_module.AnalysisEngine()
+    default_engine = engine_module.AnalysisEngine()
     scenario = replace(default_engine.scenario, world_T_camera=world_T_camera)
     robokudo = RoboKudo(
         node=node,
-        analysis_engine=engine_case.engine_module.AnalysisEngine(
-            scenario=scenario, clock=clock
-        ),
+        analysis_engine=engine_module.AnalysisEngine(scenario=scenario, clock=clock),
         world_discovery_timeout=timedelta(seconds=10),
     )
     robokudo.start(include_gui=False)
@@ -283,12 +249,11 @@ def test_world_holds_one_object_per_part_still_after_a_later_pass(
 
 
 def test_objects_are_of_the_semantic_class_of_their_part(
-    engine_case: SyntheticEngineCase,
     engine_after_first_pass: SyntheticEngineInSharedWorld,
 ) -> None:
     for part in engine_after_first_pass.scenario.parts:
         served_object = engine_after_first_pass.find_served_object(part=part)
-        assert type(served_object) is engine_case.expected_annotation_class(part)
+        assert type(served_object) is part.part_type
 
 
 def test_objects_are_shown_and_collide_with_the_mesh_of_their_class(

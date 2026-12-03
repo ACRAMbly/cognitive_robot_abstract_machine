@@ -1,6 +1,6 @@
 # Label lookup prefers the most specific class
 
-Status: needs-triage
+Status: resolved
 Type: task
 
 `annotation_class_by_label` in
@@ -22,5 +22,18 @@ Done when:
 
 Deferred from the design session of 2026-11-27. Changes `semantic_digital_twin`, so
 it needs the developer's permission.
+
+## Answer
+
+Resolved without changing the lookup. `AircraftPart` and `TetrisBlock` are now only
+`IsGraspable`; each concrete aircraft part and tetris block mixes in `IsPerceivable`
+itself, as `Cup` and `Bowl` do under `Container`. The abstract families are no longer
+candidates, so no current label matches two classes.
+`test_label_of_a_part_resolves_to_its_class` asserts every concrete part resolves to
+its own class, and the synthetic engine test asserts the exact class of each belief.
+
+The lookup still returns the first class whose name is inside the label. A future pair
+of perceivable classes where one name is inside the other needs a new issue for the
+longest-name fix.
 
 ## Comments

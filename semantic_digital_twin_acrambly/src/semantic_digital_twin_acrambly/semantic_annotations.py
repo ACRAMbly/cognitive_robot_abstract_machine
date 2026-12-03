@@ -25,14 +25,14 @@ from semantic_digital_twin_acrambly.meshes import HasMeshFile, MeshFile
 
 
 @dataclass(eq=False, kw_only=True)
-class AircraftPart(IsGraspable, IsPerceivable, ABC):
+class AircraftPart(IsGraspable, ABC):
     """
     One of the distinct pieces the aircraft is assembled from, each with its own shape.
     """
 
 
 @dataclass(eq=False, kw_only=True)
-class BottomWing(AircraftPart, HasMeshFile):
+class BottomWing(AircraftPart, HasMeshFile, IsPerceivable):
     """
     The bottom wing of the aircraft.
     """
@@ -43,7 +43,7 @@ class BottomWing(AircraftPart, HasMeshFile):
 
 
 @dataclass(eq=False, kw_only=True)
-class Chassis(AircraftPart, HasMeshFile):
+class Chassis(AircraftPart, HasMeshFile, IsPerceivable):
     """
     The chassis of the aircraft.
     """
@@ -54,7 +54,7 @@ class Chassis(AircraftPart, HasMeshFile):
 
 
 @dataclass(eq=False, kw_only=True)
-class FrontWheel(AircraftPart, HasMeshFile):
+class FrontWheel(AircraftPart, HasMeshFile, IsPerceivable):
     """
     The front wheel of the aircraft.
     """
@@ -65,7 +65,7 @@ class FrontWheel(AircraftPart, HasMeshFile):
 
 
 @dataclass(eq=False, kw_only=True)
-class MotorGrill(AircraftPart, HasMeshFile):
+class MotorGrill(AircraftPart, HasMeshFile, IsPerceivable):
     """
     The motor grill of the aircraft.
     """
@@ -76,7 +76,7 @@ class MotorGrill(AircraftPart, HasMeshFile):
 
 
 @dataclass(eq=False, kw_only=True)
-class Propeller(AircraftPart, HasMeshFile):
+class Propeller(AircraftPart, HasMeshFile, IsPerceivable):
     """
     The propeller of the aircraft.
     """
@@ -87,7 +87,7 @@ class Propeller(AircraftPart, HasMeshFile):
 
 
 @dataclass(eq=False, kw_only=True)
-class LeftRearWheel(AircraftPart, HasMeshFile):
+class LeftRearWheel(AircraftPart, HasMeshFile, IsPerceivable):
     """
     The left rear wheel of the aircraft, whose mesh is named ``RearWheelLeft``.
     """
@@ -98,7 +98,7 @@ class LeftRearWheel(AircraftPart, HasMeshFile):
 
 
 @dataclass(eq=False, kw_only=True)
-class RightRearWheel(AircraftPart, HasMeshFile):
+class RightRearWheel(AircraftPart, HasMeshFile, IsPerceivable):
     """
     The right rear wheel of the aircraft, whose mesh is named ``RearWheelRight``.
     """
@@ -109,7 +109,7 @@ class RightRearWheel(AircraftPart, HasMeshFile):
 
 
 @dataclass(eq=False, kw_only=True)
-class RearWing(AircraftPart, HasMeshFile):
+class RearWing(AircraftPart, HasMeshFile, IsPerceivable):
     """
     The rear wing of the aircraft.
     """
@@ -120,7 +120,7 @@ class RearWing(AircraftPart, HasMeshFile):
 
 
 @dataclass(eq=False, kw_only=True)
-class TopWing(AircraftPart, HasMeshFile):
+class TopWing(AircraftPart, HasMeshFile, IsPerceivable):
     """
     The top wing of the aircraft.
     """
@@ -131,7 +131,7 @@ class TopWing(AircraftPart, HasMeshFile):
 
 
 @dataclass(eq=False, kw_only=True)
-class UnderBody(AircraftPart, HasMeshFile):
+class UnderBody(AircraftPart, HasMeshFile, IsPerceivable):
     """
     The under body of the aircraft.
     """
@@ -142,7 +142,7 @@ class UnderBody(AircraftPart, HasMeshFile):
 
 
 @dataclass(eq=False, kw_only=True)
-class UpperBody(AircraftPart, HasMeshFile):
+class UpperBody(AircraftPart, HasMeshFile, IsPerceivable):
     """
     The upper body of the aircraft.
     """
@@ -153,7 +153,7 @@ class UpperBody(AircraftPart, HasMeshFile):
 
 
 @dataclass(eq=False, kw_only=True)
-class Window(AircraftPart, HasMeshFile):
+class Window(AircraftPart, HasMeshFile, IsPerceivable):
     """
     The window of the aircraft.
     """
@@ -167,14 +167,14 @@ class Window(AircraftPart, HasMeshFile):
 
 
 @dataclass(eq=False, kw_only=True)
-class TetrisBlock(IsGraspable, IsPerceivable, ABC):
+class TetrisBlock(IsGraspable, ABC):
     """
     One of the toy blocks built from unit cubes, each kind of block in its own shape.
     """
 
 
 @dataclass(eq=False, kw_only=True)
-class StraightTetrisBlock(TetrisBlock, HasMeshFile):
+class StraightTetrisBlock(TetrisBlock, HasMeshFile, IsPerceivable):
     """
     A tetris block that is a bar of four cubes, whose mesh is named
     ``child_cube_0_colored``.
@@ -186,7 +186,7 @@ class StraightTetrisBlock(TetrisBlock, HasMeshFile):
 
 
 @dataclass(eq=False, kw_only=True)
-class CornerTetrisBlock(TetrisBlock, HasMeshFile):
+class CornerTetrisBlock(TetrisBlock, HasMeshFile, IsPerceivable):
     """
     A tetris block that is a row of three cubes with one cube sideways and one upwards
     from the same end, whose mesh is named ``child_cube_2_colored``.
