@@ -152,7 +152,6 @@ class PlaneScene:
         ("TopWing", "battat/plane/TopWing.stl", (0.925, 0.305, 0.1), (0, 0, -pi/2)),
         ("UnderBody", "battat/plane/UnderBody.stl", (0.91, 0.2, 0.035), (0, pi, -pi/2)),
         ("BottomWing", "battat/plane/BottomWing.stl", (0.925, -0.325, 0.1), (0, 0, pi)),
-        ("RearWing", "battat/plane/RearWing.stl", (0.923, 0.028, 0.125), (0, 0, 0)),
     )
 
     def build_world(self) -> World:
@@ -338,20 +337,27 @@ class PlaneAssemblyPlan:
         """Step 3: left arm puts the assembled body on the bottom wing."""
         return [
             PickUpAction(
-                grasp_candidate=self._grasp("UpperBody", (-0.1, 0, 0.06, 0, pi/2, 0)),
+                grasp_candidate=self._grasp("UpperBody", (-0.04, 0, 0.02, 0, pi/2, 0)),
                 arm=tracy.left_arm,
             ),
             PlaceAction(
                 arm=tracy.left_arm,
                 graspable=self.scene.parts["UpperBody"],
-                goal_pose=self._part_pose("BottomWing", (0, -0.038, 0.025, 0, 0.1, pi/2)),
+                goal_pose=self._part_pose("BottomWing", (-0.013, -0.048, 0.032, 0, 0.1, pi/2)),
+            ),
+            SetGripperAction(gripper_configuration=tracy.left_arm.end_effector.default_configuration(GripperState.CLOSE)),
+            MoveManipulatorAction(
+                goal_pose=self._part_pose("BottomWing", (-0.013, 0, 0.078, pi - 0.1, 0, pi)),
+                arm=tracy.left_arm,
+                allow_gripper_collision=False,
+            ),
+            MoveManipulatorAction(
+                goal_pose=self._part_pose("BottomWing", (-0.013, 0, 0.182, pi - 0.1, 0, pi)),
+                arm=tracy.left_arm,
+                allow_gripper_collision=False,
             ),
             MoveBranch(
                 branch_root=self.scene.parts["BottomWing"].root,
-                new_parent=self.scene.parts["UnderBody"].root,
-            ),
-            MoveBranch(
-                branch_root=self.scene.parts["RearWing"].root,
                 new_parent=self.scene.parts["UnderBody"].root,
             ),
         ]
@@ -387,32 +393,40 @@ class PlaneAssemblyPlan:
                 arm=tracy.right_arm,
                 allow_gripper_collision=False,
             ),
-        ]
-
-    def lift_off_partial_plane(self, tracy: Tracy) -> list[StatechartNode]:
-        """Lift the whole body holding the plane together with on arm."""
-        return [
-            PickUpAction(
-                grasp_candidate=self._grasp("UpperBody", (0.1, 0, 0, pi/2, 0, pi)),
-                arm=tracy.right_arm,
-            ),
             MoveManipulatorAction(
-                goal_pose=self._holder_pose("HolderHorizontal", (0, 0.25, -0.2, pi/2, pi, pi/2)),
+                goal_pose=self._holder_pose("HolderHorizontal", (-0.2, 0.33, -0.1, pi/2, 0, pi/2)),
                 arm=tracy.right_arm,
                 allow_gripper_collision=False,
             ),
         ]
 
+    def lift_off_partial_plane(self, tracy: Tracy) -> list[StatechartNode]:
+        """Lift the whole body holding the plane together with on arm."""
+        return [
+            ParkArmsAction(arms=tracy.all_arms),
+            PickUpAction(
+                grasp_candidate=self._grasp("UpperBody", (0.01, 0, 0.02, 0, pi/2, 0)),
+                arm=tracy.right_arm,
+            ),
+            # MoveManipulatorAction(
+            #     goal_pose=self._holder_pose("HolderHorizontal", (0, 0.25, -0.2, pi/2, pi, pi/2)),
+            #     arm=tracy.right_arm,
+            #     allow_gripper_collision=False,
+            # ),
+        ]
+
     def build(self, context: StatechartContext) -> Statechart:
         tracy = context.require_extension(extension_type=RobotAccess).robot
         actions = [
+            SetGripperAction(gripper_configuration=tracy.left_arm.end_effector.default_configuration(GripperState.OPEN)),
+            SetGripperAction(gripper_configuration=tracy.right_arm.end_effector.default_configuration(GripperState.OPEN)),
             ParkArmsAction(arms=tracy.all_arms),
-            *self.hold_bottom_wing(tracy),          # works
+            *self.hold_bottom_wing(tracy),  # works
             # *self.assemble_fuselage(tracy),             # Precision required
             *self.mount_fuselage_on_wing(tracy),
+            *self.release_and_retract(tracy),
+            *self.lift_off_partial_plane(tracy),
             # *self.mount_top_wing(tracy),
-            # *self.release_and_retract(tracy),
-            # *self.lift_off_partial_plane(tracy),
             # ParkArmsAction(arms=[tracy.left_arm]),
         ]
 
