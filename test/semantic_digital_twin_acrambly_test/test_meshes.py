@@ -15,8 +15,7 @@ import pytest
 
 from krrood.patterns.specificity_ranking import concrete_subclasses
 from semantic_digital_twin.world_description.geometry import Mesh
-from semantic_digital_twin_acrambly.exceptions import MeshFileOfAbstractPart
-from semantic_digital_twin_acrambly.meshes import MeshFile
+from semantic_digital_twin_acrambly.meshes import HasMeshFile, MeshFile
 from semantic_digital_twin_acrambly.semantic_annotations import (
     AircraftPart,
     BottomWing,
@@ -132,7 +131,7 @@ def test_tetris_block_mesh_directory_holds_a_surface_mesh_per_tetris_block(
     ],
 )
 def test_part_names_its_own_mesh_file(
-    part_type: type[AircraftPart | TetrisBlock], mesh_file_name: str
+    part_type: type[HasMeshFile], mesh_file_name: str
 ) -> None:
     """
     Each concrete aircraft part and tetris block names the existing surface mesh of its
@@ -150,18 +149,6 @@ def test_every_concrete_part_names_a_mesh_file() -> None:
     part_types = concrete_subclasses(AircraftPart) + concrete_subclasses(TetrisBlock)
 
     assert {part_type.mesh_file for part_type in part_types} == set(MeshFile)
-
-
-@pytest.mark.parametrize("abstract_type", [AircraftPart, TetrisBlock])
-def test_abstract_part_has_no_mesh_file(
-    abstract_type: type[AircraftPart | TetrisBlock],
-) -> None:
-    """
-    The classes of every aircraft part and of every tetris block have no mesh of
-    their own.
-    """
-    with pytest.raises(MeshFileOfAbstractPart):
-        abstract_type.mesh_file
 
 
 # %% Units

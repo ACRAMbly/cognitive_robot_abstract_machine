@@ -12,6 +12,9 @@ from datetime import timedelta
 
 from krrood.patterns.classproperty import classproperty
 from robokudo.descriptors.camera_configs.base_camera_config import BaseCameraConfig
+from robokudo.descriptors.camera_configs.components import (
+    StaticCameraTransformComponent,
+)
 from robokudo.io.camera_interface import CameraInterface
 from robokudo.types.annotation import Classification, PoseAnnotation
 from robokudo.types.scene import ObjectHypothesis
@@ -44,7 +47,9 @@ class SyntheticObservationInterface(CameraInterface):
     its classification and its pose in the camera optical frame.
 
     The CAS also gets the camera observation of the pass, with its scheduled capture time
-    and no camera pose in the world. Nothing is added to the world.
+    and the scenario's camera pose, at which the camera hangs below the root of the
+    world. A world without a root gets one, named after the default world frame of
+    :class:`StaticCameraTransformComponent`.
     """
 
     camera_config: SyntheticCameraConfig
@@ -75,15 +80,19 @@ class SyntheticObservationInterface(CameraInterface):
         """
         return self.playback.is_next_pass_due()
 
-    def adds_missing_camera(self, *, world: World) -> bool:
-        """
-        Unlike :meth:`CameraInterface.adds_missing_camera`, never adds the camera.
-        """
-        return False
-
     def set_data(self, *, cas: CAS, world: World) -> None:
         scheduled_pass = self.playback.take_next_pass()
         scenario = self.camera_config.scenario
+        world_T_camera = self.bind_world_T_camera(
+            world=world,
+            reference_frame=(
+                StaticCameraTransformComponent().static_world_frame
+                if world.root is None
+                else str(world.root.name)
+            ),
+            camera_frame=scenario.camera_frame,
+            world_T_camera=scenario.world_T_camera,
+        )
         self.store_camera_observation(
             cas=cas,
             world=world,
@@ -91,7 +100,7 @@ class SyntheticObservationInterface(CameraInterface):
             camera_frame=scenario.camera_frame,
             timestamp_nanoseconds=scheduled_pass.capture_time_nanoseconds,
             modalities=(),
-            world_T_camera=None,
+            world_T_camera=world_T_camera,
         )
         cas.annotations.extend(
             self.create_object_hypothesis(part=part, elapsed=scheduled_pass.elapsed)

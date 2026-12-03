@@ -7,12 +7,16 @@ from __future__ import annotations
 
 # %% Imports
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy
 import pytest
+from krrood_spatial_math.spatial_types import HomogeneousTransformationMatrix
 from py_trees.common import Status
 from robokudo.annotators.collection_reader import CollectionReaderAnnotator
+from robokudo.descriptors.camera_configs.components import (
+    StaticCameraTransformComponent,
+)
 from robokudo.pipeline import Pipeline
 from robokudo.types.annotation import Classification, PoseAnnotation
 from robokudo.types.scene import ObjectHypothesis
@@ -66,12 +70,16 @@ class SyntheticReaderPipeline:
 
 
 @pytest.fixture
-def synthetic_reader(clock: SteppedClock) -> SyntheticReaderPipeline:
+def synthetic_reader(
+    clock: SteppedClock, world_T_camera: HomogeneousTransformationMatrix
+) -> SyntheticReaderPipeline:
     """
-    A reader of the aircraft scenario whose sequence has started at the time of
-    ``clock``.
+    A reader of the aircraft scenario, with its camera at ``world_T_camera``, whose
+    sequence has started at the time of ``clock``.
     """
-    scenario = synthetic_aircraft.AnalysisEngine().scenario
+    scenario = replace(
+        synthetic_aircraft.AnalysisEngine().scenario, world_T_camera=world_T_camera
+    )
     camera_config = SyntheticCameraConfig(scenario=scenario)
     camera_interface = SyntheticObservationInterface(
         camera_config=camera_config, clock=clock
@@ -151,24 +159,42 @@ def test_camera_observation_carries_the_scheduled_capture_time(
     assert observation.timestamp_nanoseconds == synthetic_reader.start + 3_700_000_000
 
 
-def test_camera_observation_has_the_scenario_camera_and_no_world_pose(
+def test_camera_observation_has_the_scenario_camera_at_its_world_pose(
     synthetic_reader: SyntheticReaderPipeline,
 ) -> None:
     synthetic_reader.read_pass(pass_index=0)
     observation = synthetic_reader.pipeline.cas.camera_observation
-    assert observation.world_T_camera is None
+    world = synthetic_reader.pipeline.world
+    assert observation.world_T_camera.reference_frame is world.root
+    assert numpy.allclose(
+        observation.world_T_camera.to_np(),
+        synthetic_reader.scenario.world_T_camera.to_np(),
+    )
     assert observation.effective_camera_model is synthetic_reader.scenario.camera_model
     assert observation.camera.root.name.name == synthetic_reader.scenario.camera_frame
 
 
-def test_reading_passes_adds_nothing_to_the_world(
+def test_reading_passes_adds_the_camera_once_below_the_world_root(
     synthetic_reader: SyntheticReaderPipeline, clock: SteppedClock
 ) -> None:
     world = synthetic_reader.pipeline.world
     clock.now = synthetic_reader.start + 60_000_000_000
     synthetic_reader.read_pass(pass_index=2)
-    assert world.bodies == []
-    assert world.get_semantic_annotations_by_type(Camera) == []
+    [camera] = world.get_semantic_annotations_by_type(Camera)
+    assert camera.root.name.name == synthetic_reader.scenario.camera_frame
+    assert camera.root.parent_kinematic_structure_entity is world.root
+    assert numpy.allclose(
+        camera.root.global_transform.to_np(),
+        synthetic_reader.scenario.world_T_camera.to_np(),
+    )
+
+
+def test_world_without_root_gets_the_default_world_frame_as_root(
+    synthetic_reader: SyntheticReaderPipeline,
+) -> None:
+    synthetic_reader.read_pass(pass_index=0)
+    world = synthetic_reader.pipeline.world
+    assert world.root.name.name == StaticCameraTransformComponent().static_world_frame
 
 
 # %% Waiting and the end of the sequence

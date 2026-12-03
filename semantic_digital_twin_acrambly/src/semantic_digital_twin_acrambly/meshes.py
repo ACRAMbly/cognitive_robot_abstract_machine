@@ -1,11 +1,15 @@
 """
-The mesh files of the ACRAMbly objects, in the resources of the distribution.
+The mesh files of the ACRAMbly objects, in the resources of the distribution, and the
+classes that name one.
 """
 
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from pathlib import Path
 
+from krrood.patterns.classproperty import classproperty
 from krrood.patterns.path_enumeration import PathEnumeration
 
 # %% mesh directories
@@ -106,3 +110,21 @@ class MeshFile(PathEnumeration):
     """
     The mesh of the corner tetris block, centred on its bounding box.
     """
+
+
+# %% classes with a mesh
+
+
+@dataclass(eq=False, kw_only=True)
+class HasMeshFile(ABC):
+    """
+    A mixin for the semantic annotations of objects whose shape is one mesh file.
+    """
+
+    @classproperty
+    @abstractmethod
+    def mesh_file(cls) -> MeshFile:
+        """
+        The surface mesh of the shape of the object, in its own frame.
+        """
+        ...
