@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 
 from krrood.patterns.classproperty import classproperty
+from robokudo.annotators.foundation_pose import ObjectClassMesh
 from krrood_spatial_math.spatial_types import (
     HomogeneousTransformationMatrix,
     Point2,
@@ -25,9 +26,7 @@ from typing_extensions import TYPE_CHECKING, Sequence
 from robokudo_acrambly.synthetic_observations.playback import PassSchedule
 
 if TYPE_CHECKING:
-    from semantic_digital_twin.world_description.world_entity import (
-        SemanticAnnotation,
-    )
+    from semantic_digital_twin_acrambly.meshes import HasMeshFile
 
 
 # %% Part paths
@@ -107,15 +106,31 @@ class ScenarioPart:
     One part a scenario shows the camera.
     """
 
-    label: str
+    part_type: type[HasMeshFile]
     """
-    The class the part is classified as.
+    The annotation class of the part.
     """
 
     path: PartPath
     """
     Where the part is over the sequence.
     """
+
+    @property
+    def label(self) -> str:
+        """
+        The class the part is classified as: the name of :attr:`part_type`.
+        """
+        return self.part_type.__name__
+
+    @property
+    def class_mesh(self) -> ObjectClassMesh:
+        """
+        The mesh of the part's class, for the objects classified as :attr:`label`.
+        """
+        return ObjectClassMesh(
+            class_name=self.label, shape=self.part_type.mesh_file.shape
+        )
 
 
 # %% Layout
@@ -174,15 +189,12 @@ class PlaneLayout:
         """
         return Vector3(x=0.0, y=-1.0, z=0.0)
 
-    def arrange(
-        self, *, part_types: Sequence[type[SemanticAnnotation]]
-    ) -> list[ScenarioPart]:
+    def arrange(self, *, part_types: Sequence[type[HasMeshFile]]) -> list[ScenarioPart]:
         """
         :param part_types: The annotation classes of the parts, in the order they fill
             the grid from the nearest row, left to right.
-        :return: One part per annotation class, labelled with the name of that class;
-            neighbours sway across each other's lines and start at different points of
-            their sway and heading.
+        :return: One part per annotation class; neighbours sway across each other's
+            lines and start at different points of their sway and heading.
         """
         used_columns = min(self.columns, len(part_types))
         parts = []
@@ -191,7 +203,7 @@ class PlaneLayout:
             offset = 2.0 * math.pi * index / len(part_types)
             parts.append(
                 ScenarioPart(
-                    label=part_type.__name__,
+                    part_type=part_type,
                     path=PartPath(
                         centre=Point3(
                             x=(column - (used_columns - 1) / 2.0) * self.spacing,
@@ -221,8 +233,8 @@ class PlaneLayout:
 @dataclass(kw_only=True)
 class Scenario:
     """
-    The parts a camera sees during an observation sequence, and when that camera
-    captures its passes.
+    The parts a camera sees during an observation sequence, where that camera is in the
+    world, and when it captures its passes.
     """
 
     parts: list[ScenarioPart]
@@ -238,6 +250,13 @@ class Scenario:
     camera_frame: str = "synthetic_camera_optical_frame"
     """
     The name of the optical frame the part poses are given in.
+    """
+
+    world_T_camera: HomogeneousTransformationMatrix = field(
+        default_factory=HomogeneousTransformationMatrix
+    )
+    """
+    The pose of the optical frame relative to the root of the world.
     """
 
     camera_model: PinholeCameraModel = field(

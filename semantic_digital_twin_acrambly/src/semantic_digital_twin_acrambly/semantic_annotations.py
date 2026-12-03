@@ -8,133 +8,193 @@ from __future__ import annotations
 from abc import ABC
 from dataclasses import dataclass, field
 
+from krrood.patterns.classproperty import classproperty
 from semantic_digital_twin.semantic_annotations.mixins import (
     HasRootBody,
     IsGraspable,
+    IsPerceivable,
     PartWholeRelationship,
 )
 from semantic_digital_twin.semantic_annotations.part_whole import (
     IsPartWholeRelationship,
 )
 
+from semantic_digital_twin_acrambly.meshes import HasMeshFile, MeshFile
+
 # %% aircraft parts
 
 
 @dataclass(eq=False, kw_only=True)
-class AircraftPart(IsGraspable, ABC):
+class AircraftPart(IsGraspable, IsPerceivable, ABC):
     """
     One of the distinct pieces the aircraft is assembled from, each with its own shape.
     """
 
 
 @dataclass(eq=False, kw_only=True)
-class BottomWing(AircraftPart):
+class BottomWing(AircraftPart, HasMeshFile):
     """
     The bottom wing of the aircraft.
     """
 
+    @classproperty
+    def mesh_file(cls) -> MeshFile:
+        return MeshFile.BOTTOM_WING
+
 
 @dataclass(eq=False, kw_only=True)
-class Chassis(AircraftPart):
+class Chassis(AircraftPart, HasMeshFile):
     """
     The chassis of the aircraft.
     """
 
+    @classproperty
+    def mesh_file(cls) -> MeshFile:
+        return MeshFile.CHASSIS
+
 
 @dataclass(eq=False, kw_only=True)
-class FrontWheel(AircraftPart):
+class FrontWheel(AircraftPart, HasMeshFile):
     """
     The front wheel of the aircraft.
     """
 
+    @classproperty
+    def mesh_file(cls) -> MeshFile:
+        return MeshFile.FRONT_WHEEL
+
 
 @dataclass(eq=False, kw_only=True)
-class MotorGrill(AircraftPart):
+class MotorGrill(AircraftPart, HasMeshFile):
     """
     The motor grill of the aircraft.
     """
 
+    @classproperty
+    def mesh_file(cls) -> MeshFile:
+        return MeshFile.MOTOR_GRILL
+
 
 @dataclass(eq=False, kw_only=True)
-class Propeller(AircraftPart):
+class Propeller(AircraftPart, HasMeshFile):
     """
     The propeller of the aircraft.
     """
 
+    @classproperty
+    def mesh_file(cls) -> MeshFile:
+        return MeshFile.PROPELLER
+
 
 @dataclass(eq=False, kw_only=True)
-class LeftRearWheel(AircraftPart):
+class LeftRearWheel(AircraftPart, HasMeshFile):
     """
     The left rear wheel of the aircraft, whose mesh is named ``RearWheelLeft``.
     """
 
+    @classproperty
+    def mesh_file(cls) -> MeshFile:
+        return MeshFile.REAR_WHEEL_LEFT
+
 
 @dataclass(eq=False, kw_only=True)
-class RightRearWheel(AircraftPart):
+class RightRearWheel(AircraftPart, HasMeshFile):
     """
     The right rear wheel of the aircraft, whose mesh is named ``RearWheelRight``.
     """
 
+    @classproperty
+    def mesh_file(cls) -> MeshFile:
+        return MeshFile.REAR_WHEEL_RIGHT
+
 
 @dataclass(eq=False, kw_only=True)
-class RearWing(AircraftPart):
+class RearWing(AircraftPart, HasMeshFile):
     """
     The rear wing of the aircraft.
     """
 
+    @classproperty
+    def mesh_file(cls) -> MeshFile:
+        return MeshFile.REAR_WING
+
 
 @dataclass(eq=False, kw_only=True)
-class TopWing(AircraftPart):
+class TopWing(AircraftPart, HasMeshFile):
     """
     The top wing of the aircraft.
     """
 
+    @classproperty
+    def mesh_file(cls) -> MeshFile:
+        return MeshFile.TOP_WING
+
 
 @dataclass(eq=False, kw_only=True)
-class UnderBody(AircraftPart):
+class UnderBody(AircraftPart, HasMeshFile):
     """
     The under body of the aircraft.
     """
 
+    @classproperty
+    def mesh_file(cls) -> MeshFile:
+        return MeshFile.UNDER_BODY
+
 
 @dataclass(eq=False, kw_only=True)
-class UpperBody(AircraftPart):
+class UpperBody(AircraftPart, HasMeshFile):
     """
     The upper body of the aircraft.
     """
 
+    @classproperty
+    def mesh_file(cls) -> MeshFile:
+        return MeshFile.UPPER_BODY
+
 
 @dataclass(eq=False, kw_only=True)
-class Window(AircraftPart):
+class Window(AircraftPart, HasMeshFile):
     """
     The window of the aircraft.
     """
+
+    @classproperty
+    def mesh_file(cls) -> MeshFile:
+        return MeshFile.WINDOW
 
 
 # %% tetris blocks
 
 
 @dataclass(eq=False, kw_only=True)
-class TetrisBlock(IsGraspable, ABC):
+class TetrisBlock(IsGraspable, IsPerceivable, ABC):
     """
     One of the toy blocks built from unit cubes, each kind of block in its own shape.
     """
 
 
 @dataclass(eq=False, kw_only=True)
-class StraightTetrisBlock(TetrisBlock):
+class StraightTetrisBlock(TetrisBlock, HasMeshFile):
     """
     A tetris block that is a bar of four cubes, whose mesh is named
     ``child_cube_0_colored``.
     """
 
+    @classproperty
+    def mesh_file(cls) -> MeshFile:
+        return MeshFile.STRAIGHT_TETRIS_BLOCK
+
 
 @dataclass(eq=False, kw_only=True)
-class CornerTetrisBlock(TetrisBlock):
+class CornerTetrisBlock(TetrisBlock, HasMeshFile):
     """
     A tetris block that is a row of three cubes with one cube sideways and one upwards
     from the same end, whose mesh is named ``child_cube_2_colored``.
     """
+
+    @classproperty
+    def mesh_file(cls) -> MeshFile:
+        return MeshFile.CORNER_TETRIS_BLOCK
 
 
 # %% aircraft
