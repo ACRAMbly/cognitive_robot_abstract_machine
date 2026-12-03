@@ -1,6 +1,6 @@
 # Synthetic object hypotheses in the shared world
 
-Status: ready-for-agent
+Status: resolved
 
 ## Problem Statement
 
