@@ -12,6 +12,7 @@ import pytest
 from krrood.entity_query_language.factories import an, entity, variable
 from krrood.patterns.specificity_ranking import concrete_subclasses
 from semantic_digital_twin.part_finding.relationships import PartRelationshipInspector
+from semantic_digital_twin.reasoning.queries import annotation_class_by_label
 from semantic_digital_twin.world import World
 from semantic_digital_twin_acrambly.semantic_annotations import (
     Aircraft,
@@ -107,6 +108,22 @@ def test_part_is_found_by_its_class_and_by_its_abstract_class(
     assert entity(variable(abstract_type, world.semantic_annotations)).tolist() == [
         part
     ]
+
+
+# %% Label lookup
+
+
+@pytest.mark.parametrize(
+    "part_type", concrete_subclasses(AircraftPart) + concrete_subclasses(TetrisBlock)
+)
+def test_label_of_a_part_resolves_to_its_class(
+    part_type: type[AircraftPart | TetrisBlock],
+) -> None:
+    """
+    The name of an aircraft part or a tetris block, given as a perception label,
+    resolves to that class and not to one whose name is part of it.
+    """
+    assert annotation_class_by_label(label=part_type.__name__) is part_type
 
 
 # %% Aircraft
