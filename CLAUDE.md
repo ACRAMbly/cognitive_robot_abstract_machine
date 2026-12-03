@@ -4,15 +4,13 @@
 
 ### Issue tracker
 
-For issue and spec operations, read `docs/agents/issue-tracker.md`.
-Issues live as local Markdown under `.scratch/`.
+Issues and specs live as GitHub issues on the fork `ACRAMbly/cognitive_robot_abstract_machine`. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
-For triage, use the default role strings in `docs/agents/triage-labels.md`.
+The five default triage labels, as GitHub labels. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
-Before exploring domain concepts or decisions, read `docs/agents/domain.md`.
-Use a single-context layout.
+Single-context: `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/domain.md`.
 
