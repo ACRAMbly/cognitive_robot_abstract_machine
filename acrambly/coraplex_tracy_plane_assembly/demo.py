@@ -61,7 +61,7 @@ ASSETS_DIR = Path(__file__).resolve().parent / "assets"
 XYZ = tuple[float, float, float]
 XYZRPY = tuple[float, float, float, float, float, float]
 PartSpec = tuple[str, str, XYZ, XYZ]
-
+PREASSEMBLED = True
 
 # %% Scene geometry
 
@@ -233,7 +233,26 @@ class PlaneScene:
                     mesh_file,
                     prefix="objects",
                 )
+                # Temporary: spawn assembled fuselage
+                if PREASSEMBLED:
+                    if name == "UpperBody":
+                        position = (0.96, 0.2, 0.055)
+                        rotation = (0, 0, pi)
 
+                    if name == "UnderBody":
+                        self._add_fixed_body(
+                            world=world,
+                            parent=self.parts["UpperBody"].root,
+                            body=body,
+                            name="assembled_body",
+                            position=(0.05, 0, -0.02),
+                            rotation=(pi, 0, -pi / 2),
+                        )
+
+                        annotation = GelatinBox(root=body)
+                        world.add_semantic_annotations([annotation])
+                        self.parts[name] = annotation
+                        continue
                 world.add_kinematic_structure_entity(body)
 
                 world.add_connection(
@@ -297,7 +316,7 @@ class PlaneAssemblyPlan:
             ),
         ]
 
-    def assemble_body(self, tracy: Tracy) -> list[StatechartNode]:
+    def assemble_fuselage(self, tracy: Tracy) -> list[StatechartNode]:
         """Step 2: left arm places the upper body onto the underbody."""
         return [
             PickUpAction(
@@ -315,7 +334,7 @@ class PlaneAssemblyPlan:
             ),
         ]
 
-    def mount_body_on_wing(self, tracy: Tracy) -> list[StatechartNode]:
+    def mount_fuselage_on_wing(self, tracy: Tracy) -> list[StatechartNode]:
         """Step 3: left arm puts the assembled body on the bottom wing."""
         return [
             PickUpAction(
@@ -389,8 +408,8 @@ class PlaneAssemblyPlan:
         actions = [
             ParkArmsAction(arms=tracy.all_arms),
             *self.hold_bottom_wing(tracy),          # works
-            # *self.assemble_body(tracy),             # Precision required
-            *self.mount_body_on_wing(tracy),
+            # *self.assemble_fuselage(tracy),             # Precision required
+            *self.mount_fuselage_on_wing(tracy),
             # *self.mount_top_wing(tracy),
             # *self.release_and_retract(tracy),
             # *self.lift_off_partial_plane(tracy),
