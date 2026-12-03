@@ -19,13 +19,13 @@ from robokudo.perception_beliefs import ObjectMatcher
 from robokudo.process import RoboKudo
 from semantic_digital_twin.semantic_annotations.mixins import IsPerceivable
 from semantic_digital_twin.world_description.geometry import Mesh
-from semantic_digital_twin.world_description.world_entity import Body
 
 from robokudo_acrambly.descriptors.analysis_engines import (
     synthetic_aircraft,
     synthetic_tetris,
 )
 from robokudo_acrambly.synthetic_observations.scenario import Scenario, ScenarioPart
+from semantic_digital_twin_acrambly.meshes import HasMeshFile
 from semantic_digital_twin_acrambly.semantic_annotations import TetrisBlock
 
 from ..robokudo_test._perception_world import SharedWorld, wait_until
@@ -47,9 +47,11 @@ class SyntheticEngineCase:
     The module of the analysis engine.
     """
 
-    annotation_class_of: Callable[[ScenarioPart], type[IsPerceivable]]
+    expected_annotation_class: Callable[
+        [ScenarioPart], type[IsPerceivable] | type[HasMeshFile]
+    ]
     """
-    The semantic class the world gives a part of the scenario.
+    The semantic class the world is expected to give a part of the scenario.
     """
 
 
@@ -96,14 +98,16 @@ class SyntheticEngineInSharedWorld:
         capture time.
         """
         for pass_index in range(self.passes_run, last_pass_index + 1):
-            elapsed = self.scenario.schedule.elapsed_at(pass_index=pass_index)
-            self.clock.now = self.start + int(
-                numpy.timedelta64(elapsed, "ns").astype(numpy.int64)
+            self.clock.now = (
+                self.start
+                + self.scenario.schedule.capture_offset_nanoseconds(
+                    pass_index=pass_index
+                )
             )
             self.robokudo.tick_tree()
             self.passes_run += 1
 
-    def served_object_of(self, *, part: ScenarioPart) -> IsPerceivable:
+    def find_served_object(self, *, part: ScenarioPart) -> IsPerceivable:
         """
         :return: The perceivable object of the served world classified as ``part``.
         """
@@ -130,11 +134,9 @@ class SyntheticEngineInSharedWorld:
         camera_T_part = part.path.pose_at(
             elapsed=self.scenario.schedule.elapsed_at(pass_index=pass_index)
         )
-        return HomogeneousTransformationMatrix(
-            data=self.scenario.world_T_camera.to_np() @ camera_T_part.to_np()
-        )
+        return self.scenario.world_T_camera @ camera_T_part
 
-    def holds_parts_where_seen_at(self, *, pass_index: int) -> bool:
+    def parts_are_where_scripted(self, *, pass_index: int) -> bool:
         """
         :return: Whether the visual centre of every part's object in the served world is
             at the scripted position of the part at the pass ``pass_index``.
@@ -142,7 +144,7 @@ class SyntheticEngineInSharedWorld:
         return all(
             numpy.allclose(
                 ObjectMatcher.visual_center(
-                    body=self.served_object_of(part=part).root
+                    body=self.find_served_object(part=part).root
                 ).to_np()[:3],
                 self.world_T_part(part=part, pass_index=pass_index).position.to_np()[
                     :3
@@ -165,11 +167,11 @@ class SyntheticEngineInSharedWorld:
     params=[
         SyntheticEngineCase(
             engine_module=synthetic_tetris,
-            annotation_class_of=lambda part: TetrisBlock,
+            expected_annotation_class=lambda part: TetrisBlock,
         ),
         SyntheticEngineCase(
             engine_module=synthetic_aircraft,
-            annotation_class_of=lambda part: part.part_type,
+            expected_annotation_class=lambda part: part.part_type,
         ),
     ],
     ids=["tetris", "aircraft"],
@@ -214,6 +216,22 @@ def engine_in_shared_world(
 
 
 @pytest.fixture
+def engine_after_first_pass(
+    engine_in_shared_world: SyntheticEngineInSharedWorld,
+    synchronization_timeout: timedelta,
+) -> SyntheticEngineInSharedWorld:
+    """
+    The engine of ``engine_in_shared_world`` once the objects of its first pass reached
+    the served world.
+    """
+    engine_in_shared_world.run_passes(last_pass_index=0)
+    assert wait_until(
+        engine_in_shared_world.holds_one_object_per_part, synchronization_timeout
+    )
+    return engine_in_shared_world
+
+
+@pytest.fixture
 def later_pass_index() -> int:
     """
     A pass long enough after the first that every part has moved.
@@ -233,22 +251,14 @@ def synchronization_timeout() -> timedelta:
 
 
 def test_camera_frame_is_at_the_scenario_camera_pose(
-    engine_in_shared_world: SyntheticEngineInSharedWorld,
-    synchronization_timeout: timedelta,
+    engine_after_first_pass: SyntheticEngineInSharedWorld,
 ) -> None:
-    engine_in_shared_world.run_passes(last_pass_index=0)
-    served_world = engine_in_shared_world.shared_world.world
-    scenario = engine_in_shared_world.scenario
-
-    def camera_body() -> list[Body]:
-        return [
-            body
-            for body in served_world.bodies
-            if body.name.name == scenario.camera_frame
-        ]
-
-    assert wait_until(lambda: len(camera_body()) == 1, synchronization_timeout)
-    [body] = camera_body()
+    scenario = engine_after_first_pass.scenario
+    [body] = [
+        body
+        for body in engine_after_first_pass.shared_world.world.bodies
+        if body.name.name == scenario.camera_frame
+    ]
     assert numpy.allclose(
         body.global_transform.to_np(), scenario.world_T_camera.to_np()
     )
@@ -258,50 +268,35 @@ def test_camera_frame_is_at_the_scenario_camera_pose(
 
 
 def test_world_holds_one_object_per_part_still_after_a_later_pass(
-    engine_in_shared_world: SyntheticEngineInSharedWorld,
+    engine_after_first_pass: SyntheticEngineInSharedWorld,
     synchronization_timeout: timedelta,
     later_pass_index: int,
 ) -> None:
-    engine_in_shared_world.run_passes(last_pass_index=0)
+    engine_after_first_pass.run_passes(last_pass_index=later_pass_index)
     assert wait_until(
-        engine_in_shared_world.holds_one_object_per_part, synchronization_timeout
-    )
-
-    engine_in_shared_world.run_passes(last_pass_index=later_pass_index)
-    assert wait_until(
-        lambda: engine_in_shared_world.holds_parts_where_seen_at(
+        lambda: engine_after_first_pass.parts_are_where_scripted(
             pass_index=later_pass_index
         ),
         synchronization_timeout,
     )
-    assert engine_in_shared_world.holds_one_object_per_part()
+    assert engine_after_first_pass.holds_one_object_per_part()
 
 
 def test_objects_are_of_the_semantic_class_of_their_part(
     engine_case: SyntheticEngineCase,
-    engine_in_shared_world: SyntheticEngineInSharedWorld,
-    synchronization_timeout: timedelta,
+    engine_after_first_pass: SyntheticEngineInSharedWorld,
 ) -> None:
-    engine_in_shared_world.run_passes(last_pass_index=0)
-    assert wait_until(
-        engine_in_shared_world.holds_one_object_per_part, synchronization_timeout
-    )
-    for part in engine_in_shared_world.scenario.parts:
-        served_object = engine_in_shared_world.served_object_of(part=part)
-        assert type(served_object) is engine_case.annotation_class_of(part)
+    for part in engine_after_first_pass.scenario.parts:
+        served_object = engine_after_first_pass.find_served_object(part=part)
+        assert type(served_object) is engine_case.expected_annotation_class(part)
 
 
 def test_objects_are_shown_and_collide_with_the_mesh_of_their_class(
-    engine_in_shared_world: SyntheticEngineInSharedWorld,
-    synchronization_timeout: timedelta,
+    engine_after_first_pass: SyntheticEngineInSharedWorld,
 ) -> None:
-    engine_in_shared_world.run_passes(last_pass_index=0)
-    assert wait_until(
-        engine_in_shared_world.holds_one_object_per_part, synchronization_timeout
-    )
-    for part in engine_in_shared_world.scenario.parts:
-        body = engine_in_shared_world.served_object_of(part=part).root
-        class_mesh = Mesh.from_file(str(part.part_type.mesh_file)).mesh
+    for part in engine_after_first_pass.scenario.parts:
+        body = engine_after_first_pass.find_served_object(part=part).root
+        class_mesh = part.class_mesh.shape.mesh
         for shapes in [body.visual.shapes, body.collision.shapes]:
             [shape] = shapes
             assert isinstance(shape, Mesh)
@@ -310,29 +305,24 @@ def test_objects_are_shown_and_collide_with_the_mesh_of_their_class(
 
 
 def test_objects_enter_the_world_at_their_scripted_pose_seen_from_the_camera(
-    engine_in_shared_world: SyntheticEngineInSharedWorld,
-    synchronization_timeout: timedelta,
+    engine_after_first_pass: SyntheticEngineInSharedWorld,
 ) -> None:
-    engine_in_shared_world.run_passes(last_pass_index=0)
-    assert wait_until(
-        engine_in_shared_world.holds_one_object_per_part, synchronization_timeout
-    )
-    for part in engine_in_shared_world.scenario.parts:
-        body = engine_in_shared_world.served_object_of(part=part).root
+    for part in engine_after_first_pass.scenario.parts:
+        body = engine_after_first_pass.find_served_object(part=part).root
         assert numpy.allclose(
             body.global_transform.to_np(),
-            engine_in_shared_world.world_T_part(part=part, pass_index=0).to_np(),
+            engine_after_first_pass.world_T_part(part=part, pass_index=0).to_np(),
         )
 
 
 def test_objects_follow_the_scripted_path_in_a_later_pass(
-    engine_in_shared_world: SyntheticEngineInSharedWorld,
+    engine_after_first_pass: SyntheticEngineInSharedWorld,
     synchronization_timeout: timedelta,
     later_pass_index: int,
 ) -> None:
-    engine_in_shared_world.run_passes(last_pass_index=later_pass_index)
+    engine_after_first_pass.run_passes(last_pass_index=later_pass_index)
     assert wait_until(
-        lambda: engine_in_shared_world.holds_parts_where_seen_at(
+        lambda: engine_after_first_pass.parts_are_where_scripted(
             pass_index=later_pass_index
         ),
         synchronization_timeout,

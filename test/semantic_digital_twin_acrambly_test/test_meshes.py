@@ -8,13 +8,11 @@ in metres, and that each concrete part and block class names its own.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from enum import StrEnum
 from pathlib import Path
 
 import pytest
 
 from krrood.patterns.specificity_ranking import concrete_subclasses
-from semantic_digital_twin.world_description.geometry import Mesh
 from semantic_digital_twin_acrambly.meshes import HasMeshFile, MeshFile
 from semantic_digital_twin_acrambly.semantic_annotations import (
     AircraftPart,
@@ -34,37 +32,6 @@ from semantic_digital_twin_acrambly.semantic_annotations import (
     UpperBody,
     Window,
 )
-
-# %% Expected meshes
-
-
-class AircraftMeshFile(StrEnum):
-    """
-    The file of each aircraft part's surface mesh.
-    """
-
-    BOTTOM_WING = "BottomWing.stl"
-    CHASSIS = "Chassis.stl"
-    FRONT_WHEEL = "FrontWheel.stl"
-    MOTOR_GRILL = "MotorGrill.stl"
-    PROPELLER = "Propeller.stl"
-    REAR_WHEEL_LEFT = "RearWheelLeft.stl"
-    REAR_WHEEL_RIGHT = "RearWheelRight.stl"
-    REAR_WING = "RearWing.stl"
-    TOP_WING = "TopWing.stl"
-    UNDER_BODY = "UnderBody.stl"
-    UPPER_BODY = "UpperBody.stl"
-    WINDOW = "Window.stl"
-
-
-class TetrisBlockMeshFile(StrEnum):
-    """
-    The file of each tetris block's surface mesh.
-    """
-
-    STRAIGHT = "child_cube_0_colored.stl"
-    CORNER = "child_cube_2_colored.stl"
-
 
 # %% Mesh locations
 
@@ -86,60 +53,61 @@ def test_aircraft_mesh_directory_holds_a_surface_mesh_per_aircraft_part(
     meshes_directory: Path,
 ) -> None:
     """
-    Every aircraft part has its surface mesh in the aircraft mesh directory.
+    The aircraft mesh directory holds the surface mesh of every aircraft part, and no
+    other.
     """
-    surface_meshes = {
-        path.name for path in (meshes_directory / "aircraft").glob("*.stl")
-    }
+    surface_meshes = set((meshes_directory / "aircraft").glob("*.stl"))
 
-    assert surface_meshes == set(AircraftMeshFile)
+    assert surface_meshes == {
+        part_type.mesh_file for part_type in concrete_subclasses(AircraftPart)
+    }
 
 
 def test_tetris_block_mesh_directory_holds_a_surface_mesh_per_tetris_block(
     meshes_directory: Path,
 ) -> None:
     """
-    Every tetris block has its surface mesh in the tetris block mesh directory.
+    The tetris block mesh directory holds the surface mesh of every tetris block, and
+    no other.
     """
-    surface_meshes = {
-        path.name for path in (meshes_directory / "tetris_block").glob("*.stl")
-    }
+    surface_meshes = set((meshes_directory / "tetris_block").glob("*.stl"))
 
-    assert surface_meshes == set(TetrisBlockMeshFile)
+    assert surface_meshes == {
+        part_type.mesh_file for part_type in concrete_subclasses(TetrisBlock)
+    }
 
 
 # %% Mesh of each class
 
 
 @pytest.mark.parametrize(
-    "part_type, mesh_file_name",
+    "part_type, mesh_file",
     [
-        (BottomWing, AircraftMeshFile.BOTTOM_WING),
-        (Chassis, AircraftMeshFile.CHASSIS),
-        (FrontWheel, AircraftMeshFile.FRONT_WHEEL),
-        (MotorGrill, AircraftMeshFile.MOTOR_GRILL),
-        (Propeller, AircraftMeshFile.PROPELLER),
-        (LeftRearWheel, AircraftMeshFile.REAR_WHEEL_LEFT),
-        (RightRearWheel, AircraftMeshFile.REAR_WHEEL_RIGHT),
-        (RearWing, AircraftMeshFile.REAR_WING),
-        (TopWing, AircraftMeshFile.TOP_WING),
-        (UnderBody, AircraftMeshFile.UNDER_BODY),
-        (UpperBody, AircraftMeshFile.UPPER_BODY),
-        (Window, AircraftMeshFile.WINDOW),
-        (StraightTetrisBlock, TetrisBlockMeshFile.STRAIGHT),
-        (CornerTetrisBlock, TetrisBlockMeshFile.CORNER),
+        (BottomWing, MeshFile.BOTTOM_WING),
+        (Chassis, MeshFile.CHASSIS),
+        (FrontWheel, MeshFile.FRONT_WHEEL),
+        (MotorGrill, MeshFile.MOTOR_GRILL),
+        (Propeller, MeshFile.PROPELLER),
+        (LeftRearWheel, MeshFile.REAR_WHEEL_LEFT),
+        (RightRearWheel, MeshFile.REAR_WHEEL_RIGHT),
+        (RearWing, MeshFile.REAR_WING),
+        (TopWing, MeshFile.TOP_WING),
+        (UnderBody, MeshFile.UNDER_BODY),
+        (UpperBody, MeshFile.UPPER_BODY),
+        (Window, MeshFile.WINDOW),
+        (StraightTetrisBlock, MeshFile.STRAIGHT_TETRIS_BLOCK),
+        (CornerTetrisBlock, MeshFile.CORNER_TETRIS_BLOCK),
     ],
 )
 def test_part_names_its_own_mesh_file(
-    part_type: type[HasMeshFile], mesh_file_name: str
+    part_type: type[HasMeshFile], mesh_file: MeshFile
 ) -> None:
     """
     Each concrete aircraft part and tetris block names the existing surface mesh of its
     own shape.
     """
-    assert type(part_type.mesh_file) is MeshFile
-    assert part_type.mesh_file.name == mesh_file_name
-    assert part_type.mesh_file.is_file()
+    assert part_type.mesh_file is mesh_file
+    assert mesh_file.is_file()
 
 
 def test_every_concrete_part_names_a_mesh_file() -> None:
@@ -177,7 +145,7 @@ def test_mesh_is_in_metres(mesh_file: MeshFile) -> None:
     Every mesh has the size of a toy part when its coordinates are read as metres.
     """
     toy_part_size = ToyPartSize()
-    extents = Mesh.from_file(str(mesh_file)).mesh.extents
+    extents = mesh_file.shape.mesh.extents
 
     assert extents.max() <= toy_part_size.largest_extent
     assert extents.min() >= toy_part_size.smallest_extent

@@ -10,12 +10,10 @@ from dataclasses import dataclass, field
 
 from robokudo.analysis_engine import AnalysisEngineInterface
 from robokudo.annotators.collection_reader import CollectionReaderAnnotator
-from robokudo.annotators.foundation_pose import ObjectClassMesh
 from robokudo.annotators.mesh_shape import MeshShapeAnnotator
 from robokudo.annotators.world_updating import WorldUpdatingAnnotator
 from robokudo.idioms import pipeline_init
 from robokudo.pipeline import Pipeline
-from semantic_digital_twin.world_description.geometry import Mesh
 from typing_extensions import TYPE_CHECKING
 
 from robokudo_acrambly.synthetic_observations.camera_interface import (
@@ -64,13 +62,7 @@ class SyntheticObservationEngine(AnalysisEngineInterface):
                     )
                 ),
                 MeshShapeAnnotator(
-                    class_meshes=[
-                        ObjectClassMesh(
-                            class_name=part.label,
-                            shape=Mesh.from_file(str(part.part_type.mesh_file)),
-                        )
-                        for part in self.scenario.parts
-                    ]
+                    class_meshes=[part.class_mesh for part in self.scenario.parts]
                 ),
                 WorldUpdatingAnnotator(),
             ]

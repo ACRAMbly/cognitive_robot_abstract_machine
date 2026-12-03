@@ -50,6 +50,15 @@ class PassSchedule:
         """
         return self.pass_period * pass_index
 
+    def capture_offset_nanoseconds(self, *, pass_index: int) -> int:
+        """
+        :param pass_index: The position of a pass in the sequence, from 0.
+        :return: How long after the start of the sequence that pass is captured, in
+            nanoseconds.
+        """
+        elapsed = numpy.timedelta64(self.elapsed_at(pass_index=pass_index), "ns")
+        return int(elapsed.astype(numpy.int64))
+
 
 @dataclass(kw_only=True)
 class ScheduledPass:
@@ -166,7 +175,6 @@ class Playback:
         :param pass_index: The position of a pass in the sequence, from 0.
         :return: When that pass is captured, in nanoseconds since the Unix epoch.
         """
-        elapsed = numpy.timedelta64(
-            self.schedule.elapsed_at(pass_index=pass_index), "ns"
+        return self.start_nanoseconds + self.schedule.capture_offset_nanoseconds(
+            pass_index=pass_index
         )
-        return self.start_nanoseconds + int(elapsed.astype(numpy.int64))

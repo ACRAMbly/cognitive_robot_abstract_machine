@@ -80,3 +80,10 @@ def test_no_pass_follows_the_last_one(playback: Playback, clock: SteppedClock) -
     assert not playback.is_next_pass_due()
     with pytest.raises(NoPassDue):
         playback.take_next_pass()
+
+
+# %% Schedule
+
+
+def test_capture_offset_counts_whole_pass_periods_in_nanoseconds() -> None:
+    assert PassSchedule().capture_offset_nanoseconds(pass_index=37) == 3_700_000_000

@@ -47,9 +47,8 @@ class SyntheticObservationInterface(CameraInterface):
     its classification and its pose in the camera optical frame.
 
     The CAS also gets the camera observation of the pass, with its scheduled capture time
-    and the scenario's camera pose, at which the camera hangs below the root of the
-    world. A world without a root gets one, named after the default world frame of
-    :class:`StaticCameraTransformComponent`.
+    and the scenario's camera pose, at which the camera hangs below
+    :meth:`world_frame`.
     """
 
     camera_config: SyntheticCameraConfig
@@ -80,16 +79,24 @@ class SyntheticObservationInterface(CameraInterface):
         """
         return self.playback.is_next_pass_due()
 
+    @staticmethod
+    def world_frame(*, world: World) -> str:
+        """
+        :param world: The world perception perceives into.
+        :return: The name of the frame the camera hangs below: the root of ``world``,
+            or the default world frame of :class:`StaticCameraTransformComponent` for a
+            world without a root.
+        """
+        if world.root is None:
+            return StaticCameraTransformComponent.static_world_frame
+        return str(world.root.name)
+
     def set_data(self, *, cas: CAS, world: World) -> None:
         scheduled_pass = self.playback.take_next_pass()
         scenario = self.camera_config.scenario
         world_T_camera = self.bind_world_T_camera(
             world=world,
-            reference_frame=(
-                StaticCameraTransformComponent().static_world_frame
-                if world.root is None
-                else str(world.root.name)
-            ),
+            reference_frame=self.world_frame(world=world),
             camera_frame=scenario.camera_frame,
             world_T_camera=scenario.world_T_camera,
         )

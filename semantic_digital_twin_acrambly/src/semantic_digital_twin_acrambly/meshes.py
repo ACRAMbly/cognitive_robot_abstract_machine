@@ -11,27 +11,7 @@ from pathlib import Path
 
 from krrood.patterns.classproperty import classproperty
 from krrood.patterns.path_enumeration import PathEnumeration
-
-# %% mesh directories
-
-
-class MeshDirectory(PathEnumeration):
-    """
-    The directories holding the meshes of one kind of object.
-    """
-
-    AIRCRAFT = Path(__file__).resolve().parents[2] / "resources" / "meshes" / "aircraft"
-    """
-    The meshes of the aircraft parts.
-    """
-
-    TETRIS_BLOCK = (
-        Path(__file__).resolve().parents[2] / "resources" / "meshes" / "tetris_block"
-    )
-    """
-    The meshes of the tetris blocks.
-    """
-
+from semantic_digital_twin.world_description.geometry import Mesh
 
 # %% mesh files
 
@@ -41,75 +21,89 @@ class MeshFile(PathEnumeration):
     The surface mesh of each aircraft part and tetris block, in metres.
     """
 
-    BOTTOM_WING = MeshDirectory.AIRCRAFT / "BottomWing.stl"
+    _ignore_ = ["meshes_directory"]
+    # This module lies in src/semantic_digital_twin_acrambly, two levels below the
+    # root of the distribution that holds the resources.
+    meshes_directory = Path(__file__).resolve().parents[2] / "resources" / "meshes"
+
+    BOTTOM_WING = meshes_directory / "aircraft" / "BottomWing.stl"
     """
     The mesh of the bottom wing.
     """
 
-    CHASSIS = MeshDirectory.AIRCRAFT / "Chassis.stl"
+    CHASSIS = meshes_directory / "aircraft" / "Chassis.stl"
     """
     The mesh of the chassis.
     """
 
-    FRONT_WHEEL = MeshDirectory.AIRCRAFT / "FrontWheel.stl"
+    FRONT_WHEEL = meshes_directory / "aircraft" / "FrontWheel.stl"
     """
     The mesh of the front wheel.
     """
 
-    MOTOR_GRILL = MeshDirectory.AIRCRAFT / "MotorGrill.stl"
+    MOTOR_GRILL = meshes_directory / "aircraft" / "MotorGrill.stl"
     """
     The mesh of the motor grill.
     """
 
-    PROPELLER = MeshDirectory.AIRCRAFT / "Propeller.stl"
+    PROPELLER = meshes_directory / "aircraft" / "Propeller.stl"
     """
     The mesh of the propeller.
     """
 
-    REAR_WHEEL_LEFT = MeshDirectory.AIRCRAFT / "RearWheelLeft.stl"
+    REAR_WHEEL_LEFT = meshes_directory / "aircraft" / "RearWheelLeft.stl"
     """
     The mesh of the left rear wheel.
     """
 
-    REAR_WHEEL_RIGHT = MeshDirectory.AIRCRAFT / "RearWheelRight.stl"
+    REAR_WHEEL_RIGHT = meshes_directory / "aircraft" / "RearWheelRight.stl"
     """
     The mesh of the right rear wheel.
     """
 
-    REAR_WING = MeshDirectory.AIRCRAFT / "RearWing.stl"
+    REAR_WING = meshes_directory / "aircraft" / "RearWing.stl"
     """
     The mesh of the rear wing.
     """
 
-    TOP_WING = MeshDirectory.AIRCRAFT / "TopWing.stl"
+    TOP_WING = meshes_directory / "aircraft" / "TopWing.stl"
     """
     The mesh of the top wing.
     """
 
-    UNDER_BODY = MeshDirectory.AIRCRAFT / "UnderBody.stl"
+    UNDER_BODY = meshes_directory / "aircraft" / "UnderBody.stl"
     """
     The mesh of the under body.
     """
 
-    UPPER_BODY = MeshDirectory.AIRCRAFT / "UpperBody.stl"
+    UPPER_BODY = meshes_directory / "aircraft" / "UpperBody.stl"
     """
     The mesh of the upper body.
     """
 
-    WINDOW = MeshDirectory.AIRCRAFT / "Window.stl"
+    WINDOW = meshes_directory / "aircraft" / "Window.stl"
     """
     The mesh of the window.
     """
 
-    STRAIGHT_TETRIS_BLOCK = MeshDirectory.TETRIS_BLOCK / "child_cube_0_colored.stl"
+    STRAIGHT_TETRIS_BLOCK = (
+        meshes_directory / "tetris_block" / "child_cube_0_colored.stl"
+    )
     """
     The mesh of the straight tetris block, centred on its bounding box.
     """
 
-    CORNER_TETRIS_BLOCK = MeshDirectory.TETRIS_BLOCK / "child_cube_2_colored.stl"
+    CORNER_TETRIS_BLOCK = meshes_directory / "tetris_block" / "child_cube_2_colored.stl"
     """
     The mesh of the corner tetris block, centred on its bounding box.
     """
+
+    @property
+    def shape(self) -> Mesh:
+        """
+        The mesh of this file, as a shape at the origin of its own frame.
+        """
+        return Mesh.from_file(str(self))
 
 
 # %% classes with a mesh

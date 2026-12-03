@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 
 from krrood.patterns.classproperty import classproperty
+from robokudo.annotators.foundation_pose import ObjectClassMesh
 from krrood_spatial_math.spatial_types import (
     HomogeneousTransformationMatrix,
     Point2,
@@ -121,6 +122,15 @@ class ScenarioPart:
         The class the part is classified as: the name of :attr:`part_type`.
         """
         return self.part_type.__name__
+
+    @property
+    def class_mesh(self) -> ObjectClassMesh:
+        """
+        The mesh of the part's class, for the objects classified as :attr:`label`.
+        """
+        return ObjectClassMesh(
+            class_name=self.label, shape=self.part_type.mesh_file.shape
+        )
 
 
 # %% Layout

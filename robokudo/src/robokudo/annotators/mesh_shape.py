@@ -45,8 +45,8 @@ class MeshShapeAnnotator(BaseAnnotator):
 
     def update(self) -> Status:
         """
-        Give the object hypotheses of the CAS the mesh shapes of their classes, and
-        succeed.
+        Unlike :meth:`BaseAnnotator.update`, first gives the object hypotheses of the
+        CAS the mesh shapes of their classes.
         """
         for hypothesis in self.get_cas().filter_annotations_by_type(ObjectHypothesis):
             class_mesh = self.object_class_meshes.meshes_by_class_name.get(

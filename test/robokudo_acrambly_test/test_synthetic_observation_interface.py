@@ -114,8 +114,8 @@ def test_each_part_gets_one_hypothesis_with_its_label_and_scripted_pose(
 ) -> None:
     scenario = synthetic_reader.scenario
     elapsed = scenario.schedule.elapsed_at(pass_index=pass_index)
-    clock.now = synthetic_reader.start + int(
-        numpy.timedelta64(elapsed, "ns").astype(numpy.int64)
+    clock.now = synthetic_reader.start + scenario.schedule.capture_offset_nanoseconds(
+        pass_index=pass_index
     )
     synthetic_reader.read_pass(pass_index=pass_index)
 
@@ -194,7 +194,7 @@ def test_world_without_root_gets_the_default_world_frame_as_root(
 ) -> None:
     synthetic_reader.read_pass(pass_index=0)
     world = synthetic_reader.pipeline.world
-    assert world.root.name.name == StaticCameraTransformComponent().static_world_frame
+    assert world.root.name.name == StaticCameraTransformComponent.static_world_frame
 
 
 # %% Waiting and the end of the sequence
