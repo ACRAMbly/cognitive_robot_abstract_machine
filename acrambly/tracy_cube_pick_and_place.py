@@ -8,13 +8,12 @@ kinematically) so perception can plug in either via a pose query or the shared w
 from __future__ import annotations
 
 import argparse
-import threading
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-import rclpy
 from typing_extensions import TYPE_CHECKING
 
+from coraplex.demonstrations import RobotDemonstrationRosSession
 from coraplex.plans.context_extensions import RobotAccess
 from coraplex.plans.executors import (
     KinematicallySimulatedPlanExecutor,
@@ -30,13 +29,10 @@ from coraplex.robot_plans.plan_transformations import (
 )
 from cramph.composites import Sequence
 from cramph.context import StatechartContext
+from cramph.executor import RealTimePacer
 from cramph.statechart import Statechart
+from cramph.visualization import RvizVisualization
 from krrood_spatial_math.spatial_types import HomogeneousTransformationMatrix, Pose
-from rclpy.executors import MultiThreadedExecutor
-from semantic_digital_twin.adapters.ros.tf_publisher import TFPublisher
-from semantic_digital_twin.adapters.ros.visualization.viz_marker import (
-    VizMarkerPublisher,
-)
 from semantic_digital_twin.adapters.ros.world_fetcher import join_shared_world
 from semantic_digital_twin.adapters.urdf import URDFParser
 from semantic_digital_twin.datastructures.definitions import StaticJointState
@@ -196,7 +192,6 @@ class CubePickAndPlaceScene:
         cube_annotation = GelatinBox(root=cube_body)
         with world.modify_world():
             world.add_kinematic_structure_entity(kinematic_structure_entity=cube_body)
-            world.add_semantic_annotations(semantic_annotations=[cube_annotation])
             world.add_connection(
                 connection=Connection6DoF.create_with_dofs(
                     world=world,
@@ -208,6 +203,7 @@ class CubePickAndPlaceScene:
                     ),
                 )
             )
+            world.add_semantic_annotations(semantic_annotations=[cube_annotation])
         return cube_annotation
 
     def target_pose(self, *, world: World, tracy: Tracy) -> Pose:
@@ -285,24 +281,11 @@ class CubePickAndPlaceDemo:
     Whether the plan executor enables collision avoidance.
     """
 
-    def _start_ros_node(self) -> tuple[Node, MultiThreadedExecutor]:
-        """
-        :return: Initialized ROS2 node and its background multi-threaded executor.
-        """
-        rclpy.init()
-        node = rclpy.create_node(self.node_name)
-        ros_executor = MultiThreadedExecutor()
-        ros_executor.add_node(node)
-        threading.Thread(
-            target=ros_executor.spin, daemon=True, name="rclpy-executor"
-        ).start()
-        return node, ros_executor
-
     def _connect_world(self, *, node: Node) -> World:
         """
         Fetch the synchronized shared world from Giskard or build a local RViz world.
 
-        :param node: Active ROS2 node used for world synchronization or visualization.
+        :param node: Active ROS2 node used to fetch the shared world from Giskard.
         :return: Populated :class:`World` containing Tracy.
         """
         if self.mode is not ExecutionMode.RVIZ_KINEMATIC:
@@ -317,9 +300,6 @@ class CubePickAndPlaceDemo:
             arm.get_joint_state_by_type(state_type=StaticJointState.PARK).apply_to(
                 world=world
             )
-        TFPublisher(node=node, _world=world)
-        VizMarkerPublisher(_world=world, node=node)
-        world.notify_state_change()
         return world
 
     def _create_executor(
@@ -331,7 +311,13 @@ class CubePickAndPlaceDemo:
         :return: Configured plan executor matching :attr:`mode`.
         """
         if self.mode is ExecutionMode.RVIZ_KINEMATIC:
-            return KinematicallySimulatedPlanExecutor(context=context, ros_node=node)
+            return KinematicallySimulatedPlanExecutor(
+                context=context,
+                ros_node=node,
+                collision_avoidance=self.collision_avoidance,
+                pacer=RealTimePacer(),
+                extensions=[RvizVisualization(ros_node=node)],
+            )
         if self.mode is ExecutionMode.GISKARD_STANDALONE:
             return RealRobotPlanExecutor(
                 context=context,
@@ -349,10 +335,10 @@ class CubePickAndPlaceDemo:
         """
         Execute the single-cube pick-and-place demo and clean up ROS resources.
         """
-        node, ros_executor = self._start_ros_node()
-        plan_executor: PlanExecutor | None = None
-        try:
-            world = self._connect_world(node=node)
+        with RobotDemonstrationRosSession.start(
+            node_name=self.node_name
+        ) as ros_session:
+            world = self._connect_world(node=ros_session.node)
             [tracy] = world.get_semantic_annotations_by_type(
                 semantic_annotation_type=Tracy
             )
@@ -360,16 +346,15 @@ class CubePickAndPlaceDemo:
             context = StatechartContext.with_extensions(
                 world=world, extensions=[RobotAccess(robot=tracy)]
             )
-            plan_executor = self._create_executor(context=context, node=node)
-            statechart = self.scene.build_statechart(context=context, cube=cube)
-            plan_executor.compile(statechart=statechart)
-            plan_executor.execute()
-        finally:
-            if plan_executor is not None:
+            plan_executor = self._create_executor(
+                context=context, node=ros_session.node
+            )
+            try:
+                statechart = self.scene.build_statechart(context=context, cube=cube)
+                plan_executor.compile(statechart=statechart)
+                plan_executor.execute()
+            finally:
                 plan_executor.close()
-            ros_executor.shutdown()
-            node.destroy_node()
-            rclpy.shutdown()
 
 
 # %% entry point
